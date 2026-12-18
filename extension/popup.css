@@ -1,0 +1,10 @@
+:root { color-scheme: dark; font: 14px/1.5 system-ui, sans-serif; }
+body { width: 330px; margin: 0; background: #171922; color: #eff1f7; }
+main { padding: 18px; }
+h1 { margin: 0; font-size: 19px; }
+p { color: #bcc7d7; }
+form { display: grid; gap: 8px; }
+input, button { border-radius: 8px; padding: 10px; font: inherit; }
+input { background: #101218; border: 1px solid #444753; }
+button { border: 0; font-weight: 650; color: #071320; background: #7dd3fc; cursor: pointer; }
+#status:empty { display: none; }

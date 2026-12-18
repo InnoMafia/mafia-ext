@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>InnoMafia → MafiaUniverse</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <h1>InnoMafia → MafiaUniverse</h1>
+      <p>Откройте редактор игры в MU. Над таблицей игроков выберите игру и нажмите «Перенести в MU».</p>
+      <form>
+        <label for="address">Адрес InnoMafia</label>
+        <input id="address" type="url" required placeholder="http://localhost:8787" />
+        <button>Сохранить адрес</button>
+      </form>
+      <p id="status" role="status"></p>
+    </main>
+  </body>
+</html>
