@@ -1,63 +1,51 @@
 const roles = new Set(['unassigned', 'civilian', 'sheriff', 'mafia', 'don'])
-const isPosition = (value) => Number.isInteger(value) && value >= 1 && value <= 10
+const winners = new Map([['civilian', 1], ['mafia', 2], ['draw', 3]])
+const isSeat = n => Number.isInteger(n) && n >= 1 && n <= 10
+const isScore = n => Number.isFinite(n) && n >= 0
+export const isGameId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]+$/.test(id)
 
-export function readProtocol(address) {
-  // The app serializes the payload as the final JSON argument of its bookmarklet.
-  // Read only that argument. Executing code from the source page is unnecessary.
-  const prefix = 'javascript:'
-  const separator = ')({"seats":'
-  if (typeof address !== 'string' || !address.startsWith(prefix)) {
-    throw new Error('В окне экспорта нет адреса закладки InnoMafia.')
-  }
-
-  try {
-    const body = decodeURIComponent(address.slice(prefix.length))
-    const start = body.lastIndexOf(separator)
-    if (!/^void \(\s*(?:async\s+)?function\b/.test(body) || start < 0 || !body.endsWith('})')) {
-      throw new Error('Unexpected bookmarklet format')
-    }
-    return validateProtocol(JSON.parse(body.slice(start + 2, -1)))
-  } catch {
-    throw new Error('Формат экспорта InnoMafia не распознан.')
-  }
+export function completedGames({ games = [] }) {
+  if (!Array.isArray(games)) throw new Error('Неверный список игр InnoMafia.')
+  return games
+    .filter(g => isGameId(g.id) && Number.isInteger(g.number) && winners.has(g.outcome))
+    .map(({ id, number, outcome, players = [] }) => ({
+      id, number, outcome,
+      preview: players.slice(0, 3).map(p => p.name).join(' · '),
+    }))
+    .sort((a, b) => b.number - a.number)
 }
 
-export function validateProtocol(protocol) {
-  if (
-    !protocol ||
-    !Array.isArray(protocol.seats) ||
-    !protocol.seats.length ||
-    protocol.seats.length > 10 ||
-    !Array.isArray(protocol.bestMove) ||
-    protocol.bestMove.length > 3 ||
-    !protocol.bestMove.every(isPosition) ||
-    (protocol.first !== null && !isPosition(protocol.first)) ||
-    ![null, 1, 2, 3].includes(protocol.winner) ||
-    typeof protocol.notes !== 'string'
-  ) {
-    throw new Error('Некорректный протокол игры.')
+export function toProtocol(game, expectedId) {
+  const state = game?.state
+  if (!isGameId(expectedId) || game?.id !== expectedId || !winners.has(state?.outcome)) {
+    throw new Error('Игра изменилась или ещё не завершена. Обновите список.')
+  }
+  const { players, playerViews, nights } = state
+  if (!Array.isArray(players) || players.length !== 10 || !Array.isArray(nights)) {
+    throw new Error('Неверный формат игры InnoMafia.')
   }
 
-  const positions = new Set()
-  const seats = protocol.seats.map((seat) => {
-    if (
-      !seat ||
-      !isPosition(seat.position) ||
-      positions.has(seat.position) ||
-      typeof seat.name !== 'string' ||
-      !seat.name.trim() ||
-      !roles.has(seat.role) ||
-      !Number.isInteger(seat.fouls) ||
-      seat.fouls < 0 ||
-      ![seat.bonus, seat.penalty, seat.technical].every(Number.isFinite)
-    ) {
-      throw new Error('Некорректный протокол игрока.')
+  // Player IDs stay fixed when the judge shuffles the seating.
+  const places = new Map(players.map((p, index) => [p.seat, index + 1]))
+  if (places.size !== 10) throw new Error('В рассадке повторяются игроки.')
+  const seats = []
+  for (const p of players) {
+    const technical = playerViews?.[p.seat]?.technical
+    if (!isSeat(p.seat) || typeof p.name !== 'string' || !roles.has(p.role) ||
+        !Number.isInteger(p.fouls) || p.fouls < 0 || p.fouls > 4 ||
+        ![p.bonus, p.penalty, technical].every(isScore) ||
+        !Array.isArray(p.bestMove) || p.bestMove.length > 3 || !p.bestMove.every(isSeat)) {
+      throw new Error('Проверьте данные игрока №' + places.get(p.seat) + '.')
     }
-    positions.add(seat.position)
-    const { position, name, role, fouls, bonus, penalty, technical } = seat
-    return { position, name, role, fouls, bonus, penalty, technical }
-  })
-
-  const { first, bestMove, winner, notes } = protocol
-  return { seats, first, bestMove, winner, notes }
+    if (!p.name.trim()) continue
+    seats.push({
+      position: places.get(p.seat), name: p.name.trim(), role: p.role,
+      fouls: p.fouls, bonus: p.bonus, penalty: p.penalty, technical,
+      bestMove: p.bestMove.map(id => places.get(id)),
+    })
+  }
+  if (!seats.length) throw new Error('В игре нет участников.')
+  const first = nights[0]?.shot
+  if (first != null && !isSeat(first)) throw new Error('Неверный номер первого убитого.')
+  return { seats, first: places.get(first) ?? null, winner: winners.get(state.outcome) }
 }

@@ -2,12 +2,25 @@
   "manifest_version": 3,
   "name": "InnoMafia → MafiaUniverse",
   "short_name": "Mafia Export",
-  "description": "Переносит протокол игры из InnoMafia в редактор MafiaUniverse.",
-  "version": "0.1.0",
+  "description": "Загружает завершённые игры InnoMafia и заполняет редактор MafiaUniverse в один клик.",
+  "version": "0.2.0",
   "minimum_chrome_version": "123",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["scripting", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1/*", "http://localhost/*",
+    "https://mafiauniverse.org/*", "https://www.mafiauniverse.org/*",
+    "https://mafiaworld.org/*", "https://www.mafiaworld.org/*"
+  ],
+  "background": { "service_worker": "background.mjs", "type": "module" },
+  "content_scripts": [{
+    "matches": [
+      "https://mafiauniverse.org/*", "https://www.mafiauniverse.org/*",
+      "https://mafiaworld.org/*", "https://www.mafiaworld.org/*"
+    ],
+    "js": ["editor-bar.js"]
+  }],
   "action": {
-    "default_title": "Экспорт игры в MU",
+    "default_title": "Настройки InnoMafia",
     "default_popup": "popup.html"
   }
 }

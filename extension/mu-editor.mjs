@@ -223,45 +223,46 @@ export async function fillMafiaUniverse(protocol, editorUrl) {
     const role = field(seat.position, 'GameRoleId')
     if (role && role.value !== '1') change(role, '1')
   }
-  const hasScores = protocol.seats.some(
-    ({ bonus, penalty, technical }) => bonus || penalty || technical,
-  )
+  const missing = new Set()
   for (const seat of seats) {
     const role = field(seat.position, 'GameRoleId')
+    if (!role) missing.add('роль')
     if (role && roleIds[seat.role] !== '1') change(role, roleIds[seat.role])
     const foul = field(seat.position, 'Foul')
+    if (!foul && seat.fouls) missing.add('фолы')
     if (foul) foul.value = String(seat.fouls)
     const count = rows.get(seat.position)?.row.querySelector('.hasfoul')
     if (count) count.textContent = seat.fouls ? String(seat.fouls) : ''
     const first = seat.position === protocol.first
     const killedFirst = field(seat.position, 'KilledFirst')
     if (killedFirst) killedFirst.value = first ? 'True' : 'False'
+    else if (first) missing.add('первый отстрел')
     const bestMove = field(seat.position, 'BestMove')
     if (bestMove) {
-      bestMove.value = first ? protocol.bestMove.join(',') : ''
-      bestMove.style.display = first ? '' : 'none'
-    }
-    if (hasScores) {
-      const scoring = [
-        ['BonusScore', seat.bonus],
-        ['PenaltyScore', seat.penalty],
-        ['TechPenaltyScore', seat.technical],
-      ]
-      for (const [key, value] of scoring) {
-        const input = field(seat.position, key)
-        if (input) change(input, value.toFixed(2).replace('.', ','))
-      }
+      bestMove.value = seat.bestMove.join(',')
+      bestMove.style.display = first || seat.bestMove.length ? '' : 'none'
+    } else if (seat.bestMove.length) missing.add('ЛХ №' + seat.position)
+    for (const [key, value, label] of [
+      ['BonusScore', seat.bonus, 'допы'],
+      ['PenaltyScore', seat.penalty, 'минусы'],
+      ['TechPenaltyScore', seat.technical, 'технические штрафы'],
+    ]) {
+      const input = field(seat.position, key)
+      if (input) change(input, value.toFixed(2).replace('.', ','))
+      else if (value) missing.add(label)
     }
   }
   const winner = document.querySelector('#GameWinnerId')
-  if (winner && protocol.winner !== null)
-    change(winner, String(protocol.winner))
-  const note = document.querySelector('#Note')
-  if (note && protocol.notes && !note.value.includes(protocol.notes)) {
-    note.value = [note.value.trim(), protocol.notes]
-      .filter(Boolean)
-      .join('\n\n')
-    note.dispatchEvent(new Event('change', { bubbles: true }))
+  if (winner) change(winner, String(protocol.winner))
+  else missing.add('победитель')
+  const warnings = [...issues]
+  if (missing.size) warnings.push('Не найдены поля: ' + [...missing].join(', '))
+  if (seats.some(s => s.bestMove.length && s.position !== protocol.first)) {
+    warnings.push('Проверьте ЛХ без первого отстрела в MU')
   }
-  return `Заполнено мест: ${assignments.size} из ${protocol.seats.length}. Проверьте поля и нажмите «Сохранить» в MU.`
+  return [
+    `Заполнено мест: ${assignments.size} из ${protocol.seats.length}.`,
+    ...warnings.map(warning => warning + '.'),
+    'Проверьте поля и нажмите «Сохранить» в MU.',
+  ].join(' ')
 }
