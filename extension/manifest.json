@@ -3,7 +3,7 @@
   "name": "InnoMafia → MafiaUniverse",
   "short_name": "Mafia Export",
   "description": "Загружает завершённые игры InnoMafia и заполняет редактор MafiaUniverse в один клик.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minimum_chrome_version": "123",
   "permissions": ["scripting", "storage"],
   "host_permissions": [

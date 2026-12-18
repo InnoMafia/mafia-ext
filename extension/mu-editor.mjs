@@ -137,10 +137,13 @@ export async function fillMafiaUniverse(protocol, editorUrl) {
     return 'Форма изменилась во время поиска. Запустите заполнение ещё раз.'
   }
 
+  // Match game data by table position. Only identity fields require a unique MU profile.
+  const seats = protocol.seats.filter(seat => rows.has(seat.position))
+  if (!seats.length) return 'Места протокола не найдены в редакторе MU.'
   const issues = []
   const assignments = new Map()
   const duplicates = new Set()
-  for (const seat of protocol.seats) {
+  for (const seat of seats) {
     const slot = rows.get(seat.position)
     const key = norm(seat.name)
     const matches = known.get(key)
@@ -186,13 +189,6 @@ export async function fillMafiaUniverse(protocol, editorUrl) {
       }
     }
   }
-  if (!assignments.size) {
-    return 'Не удалось однозначно сопоставить игроков. ' + issues.join(' · ')
-  }
-  if (issues.length && !confirm(issues.join('\n') + '\n\nЗаполнить поля для однозначно найденных игроков?')) {
-    return 'Заполнение отменено.'
-  }
-
   function field(place, key) {
     const slot = rows.get(place)
     return slot ? document.getElementById('GamePlayers_' + slot.index + '__' + key) : null
@@ -211,7 +207,6 @@ export async function fillMafiaUniverse(protocol, editorUrl) {
     }
   }
 
-  const seats = protocol.seats.filter((seat) => assignments.has(seat.position))
   const roleIds = {
     unassigned: '1',
     civilian: '1',
@@ -255,13 +250,21 @@ export async function fillMafiaUniverse(protocol, editorUrl) {
   const winner = document.querySelector('#GameWinnerId')
   if (winner) change(winner, String(protocol.winner))
   else missing.add('победитель')
-  const warnings = [...issues]
+  const warnings = []
+  if (issues.length === seats.length) {
+    warnings.push('Ники не изменены. Укажите игроков вручную')
+  } else if (issues.length > 3) {
+    const skipped = seats.filter(seat => !assignments.has(seat.position))
+    warnings.push('Проверьте ники на местах ' + skipped.map(seat => '№' + seat.position).join(', '))
+  } else {
+    warnings.push(...issues)
+  }
   if (missing.size) warnings.push('Не найдены поля: ' + [...missing].join(', '))
   if (seats.some(s => s.bestMove.length && s.position !== protocol.first)) {
     warnings.push('Проверьте ЛХ без первого отстрела в MU')
   }
   return [
-    `Заполнено мест: ${assignments.size} из ${protocol.seats.length}.`,
+    `Заполнено мест: ${seats.length} из ${protocol.seats.length}. Найдено игроков: ${assignments.size} из ${seats.length}.`,
     ...warnings.map(warning => warning + '.'),
     'Проверьте поля и нажмите «Сохранить» в MU.',
   ].join(' ')
